@@ -1,0 +1,506 @@
+{
+  "assetAdministrationShells": [
+    {
+      "modelType": "AssetAdministrationShell",
+      "id": "urn:tcc:aas:energy-meter:001",
+      "idShort": "EnergyMeter_AAS",
+      "assetInformation": {
+        "assetKind": "Instance",
+        "globalAssetId": "urn:tcc:asset:energy-meter:001"
+      },
+      "submodels": [
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:tcc:sm:identification:001"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:tcc:sm:technical-data:001"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:tcc:sm:operational-data:001"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "submodels": [
+    {
+      "modelType": "Submodel",
+      "id": "urn:tcc:sm:identification:001",
+      "idShort": "Identification",
+      "kind": "Instance",
+      "description": [
+        {
+          "language": "en",
+          "text": "Static identification data of the asset."
+        }
+      ],
+      "submodelElements": [
+        {
+          "modelType": "Property",
+          "idShort": "ManufacturerName",
+          "valueType": "xs:string",
+          "value": "TCC - UEA"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "ProductDesignation",
+          "valueType": "xs:string",
+          "value": "Energy meter with embedded AAS"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "SerialNumber",
+          "valueType": "xs:string",
+          "value": "001"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "YearOfConstruction",
+          "valueType": "xs:string",
+          "value": "2026"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "HardwareVersion",
+          "valueType": "xs:string",
+          "value": "1.0"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "FirmwareVersion",
+          "valueType": "xs:string",
+          "value": "0.1.0"
+        }
+      ]
+    },
+    {
+      "modelType": "Submodel",
+      "id": "urn:tcc:sm:technical-data:001",
+      "idShort": "TechnicalData",
+      "kind": "Instance",
+      "description": [
+        {
+          "language": "en",
+          "text": "Static technical data of the asset."
+        }
+      ],
+      "submodelElements": [
+        {
+          "modelType": "Property",
+          "idShort": "Microcontroller",
+          "valueType": "xs:string",
+          "value": "ESP32-S3-WROOM-1 N16R8"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "NominalVoltage",
+          "valueType": "xs:double",
+          "value": "127",
+          "description": [
+            {
+              "language": "en",
+              "text": "Unit: V"
+            }
+          ]
+        },
+        {
+          "modelType": "Property",
+          "idShort": "NominalFrequency",
+          "valueType": "xs:double",
+          "value": "60",
+          "description": [
+            {
+              "language": "en",
+              "text": "Unit: Hz"
+            }
+          ]
+        },
+        {
+          "modelType": "Property",
+          "idShort": "MaxCurrent",
+          "valueType": "xs:double",
+          "value": "3.5",
+          "description": [
+            {
+              "language": "en",
+              "text": "Unit: A (RMS, sinusoidal)"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "idShort": "CurrentSensor",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "Model",
+              "valueType": "xs:string",
+              "value": "ACS712ELCTR-05B"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "MeasuringRange",
+              "valueType": "xs:double",
+              "value": "5",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: A (peak, +/-)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "Sensitivity",
+              "valueType": "xs:double",
+              "value": "185",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: mV/A"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "idShort": "VoltageSensor",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "Model",
+              "valueType": "xs:string",
+              "value": "ZMPT101B"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "MeasuringRange",
+              "valueType": "xs:double",
+              "value": "242",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: V (RMS, no clipping)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "idShort": "Calibration",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "VoltageFactor",
+              "valueType": "xs:double",
+              "value": "577.6",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: V/V (mains RMS / ADC pin RMS)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "CurrentFactor",
+              "valueType": "xs:double",
+              "value": "8.98",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: A/V (current RMS / ADC pin RMS)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "PhaseCorrection",
+              "valueType": "xs:double",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: degrees (current relative to voltage)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "CalibrationDate",
+              "valueType": "xs:date",
+              "value": "2026-10-17"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "Submodel",
+      "id": "urn:tcc:sm:operational-data:001",
+      "idShort": "OperationalData",
+      "kind": "Instance",
+      "description": [
+        {
+          "language": "en",
+          "text": "Dynamic data updated at runtime by the device firmware."
+        }
+      ],
+      "submodelElements": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "idShort": "Measurements",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "VoltageRMS",
+              "valueType": "xs:double",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: V"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "CurrentRMS",
+              "valueType": "xs:double",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: A"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "ActivePower",
+              "valueType": "xs:double",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: W"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "ApparentPower",
+              "valueType": "xs:double",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: VA"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "PowerFactor",
+              "valueType": "xs:double",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: dimensionless"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "AccumulatedEnergy",
+              "valueType": "xs:double",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: Wh"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "LastUpdate",
+              "valueType": "xs:dateTime",
+              "value": "2026-01-01T00:00:00Z"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "idShort": "Diagnostics",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "OperatingState",
+              "valueType": "xs:string",
+              "value": "Initializing"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "ResetReason",
+              "valueType": "xs:string",
+              "value": "UNKNOWN"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "Uptime",
+              "valueType": "xs:long",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: s"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "FreeInternalHeap",
+              "valueType": "xs:int",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: bytes"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "MinFreeInternalHeap",
+              "valueType": "xs:int",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: bytes (lowest since boot)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "LargestFreeInternalBlock",
+              "valueType": "xs:int",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: bytes"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "FreePSRAM",
+              "valueType": "xs:int",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: bytes"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "OpcUaStackMinFree",
+              "valueType": "xs:int",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: bytes (lowest since boot)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "AcquisitionTime",
+              "valueType": "xs:int",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: us (processing time of the last 1 s window)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "AdcOverflows",
+              "valueType": "xs:long",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: count (ADC DMA buffer overflows since boot)"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "WiFiRSSI",
+              "valueType": "xs:int",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: dBm"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "SDRecords",
+              "valueType": "xs:long",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: count"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "SDDropped",
+              "valueType": "xs:long",
+              "value": "0",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: count (records discarded because the queue was full)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+menu "esp_aas_core"
+
+    config AAS_CORE_MODEL_IN_PSRAM
+        bool "Alocar o modelo AAS e o parser JSON na PSRAM"
+        depends on SPIRAM
+        default y
+        help
+            A árvore do modelo é acessada poucas vezes por segundo, por isso pode ficar na
+            PSRAM sem custo perceptível, liberando SRAM interna para pilhas, DMA e Wi-Fi.
+
+    config AAS_CORE_MAX_PATH_LEN
+        int "Tamanho máximo de um caminho de idShorts"
+        default 128
+        help
+            Caminhos como "OperationalData/Measurements/VoltageRMS". Usado no mapeamento
+            para OPC UA (NodeIds) e nas funções de acesso por caminho.
+
+endmenu

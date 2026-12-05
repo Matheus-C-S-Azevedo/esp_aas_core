@@ -16,6 +16,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/time.h>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -30,6 +31,7 @@ static const char *TAG = "aas_opcua";
 
 #define BUFFER_TCP          (16 * 1024)
 #define TIMEOUT_INICIO_MS   15000
+#define RELOGIO_VALIDO_US   (1577836800LL * 1000000) /* 2020-01-01T00:00:00Z */
 #define SEP_METADADO        "#"   /* '#' não é válido em idShort: NodeIds de metadados nunca colidem */
 
 struct aas_server {
@@ -165,7 +167,9 @@ static UA_StatusCode ler_propriedade(UA_Server *server, const UA_NodeId *session
         return rc;
     }
     dv->hasValue = true;
-    if (includeSourceTimeStamp && ts != 0) {
+    /* Horários anteriores a 2020 indicam relógio ainda não sincronizado (ex.: SNTP pendente):
+     * nesse caso o SourceTimestamp é omitido em vez de informar uma data errada. */
+    if (includeSourceTimeStamp && ts >= RELOGIO_VALIDO_US) {
         /* Momento em que a aplicação escreveu o valor no modelo */
         dv->sourceTimestamp = UA_DATETIME_UNIX_EPOCH + ts * UA_DATETIME_USEC;
         dv->hasSourceTimestamp = true;
@@ -322,9 +326,24 @@ static UA_StatusCode criar_nos(aas_server_t *s, UA_Server *ua)
  * Configuração e task
  * ---------------------------------------------------------------------------------------- */
 
+/* Relógio do sistema (sincronizado pela aplicação, ex.: SNTP). O padrão do porte FreeRTOS do
+ * open62541 conta o tempo desde o boot, o que deixaria os timestamps em 1970. */
+static UA_DateTime agora_sistema(UA_EventLoop *el)
+{
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (UA_DateTime)tv.tv_sec * UA_DATETIME_SEC + (UA_DateTime)tv.tv_usec * UA_DATETIME_USEC +
+           UA_DATETIME_UNIX_EPOCH;
+}
+
 static void configurar(aas_server_t *s, UA_ServerConfig *config)
 {
     UA_ServerConfig_setMinimalCustomBuffer(config, s->cfg.port, NULL, BUFFER_TCP, BUFFER_TCP);
+    if (config->eventLoop != NULL) {
+        /* Só o relógio absoluto; o monotônico (durações, timeouts) continua o do porte,
+         * imune aos saltos de horário quando o SNTP sincroniza. */
+        config->eventLoop->dateTime_now = agora_sistema;
+    }
     config->maxSecureChannels = s->cfg.max_sessions;
     config->maxSessions = s->cfg.max_sessions;
 

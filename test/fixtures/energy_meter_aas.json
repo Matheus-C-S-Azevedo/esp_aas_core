@@ -236,7 +236,7 @@
               "modelType": "Property",
               "idShort": "PhaseCorrection",
               "valueType": "xs:double",
-              "value": "0",
+              "value": "22.0",
               "description": [
                 {
                   "language": "en",
@@ -248,7 +248,7 @@
               "modelType": "Property",
               "idShort": "CalibrationDate",
               "valueType": "xs:date",
-              "value": "2026-10-17"
+              "value": "2026-12-05"
             }
           ]
         }

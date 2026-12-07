@@ -257,6 +257,8 @@ o suporte à escrita da v1.2 acrescenta 8 B por elemento do modelo e menos de 1,
 - Subconjunto do metamodelo (acima). Sem `ConceptDescription`; unidades podem ir na `description`.
 - Escrita OPC UA apenas em propriedades escalares marcadas pela aplicação; sem métodos
   (`Operation`) nem eventos.
+- Valores escritos pelo cliente ficam na RAM: ao reiniciar, voltam os do JSON. Para persistir,
+  a aplicação pode salvá-los (ex.: NVS) no `on_write`.
 - Sem segurança OPC UA (criptografia e autenticação desligadas no open62541): qualquer cliente na
   rede pode ler e, nas propriedades marcadas, escrever. Use só em rede confiável.
 - Mapeamento OPC UA simplificado (não o nodeset completo da especificação).

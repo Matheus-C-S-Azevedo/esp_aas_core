@@ -11,7 +11,7 @@
  *   2. lê a configuração do próprio AAS (tempos de cada luz em Configuration/Timing);
  *   3. sobe o servidor OPC UA montado a partir do modelo;
  *   4. atualiza o submodelo Status a cada mudança de luz, de forma atômica (lock/unlock),
- *      e opcionalmente acende LEDs (GPIOs no menuconfig).
+ *      e mostra a luz no LED RGB da placa e/ou em LEDs comuns (GPIOs no menuconfig).
  *
  * Nenhuma linha da biblioteca é específica deste ativo: trocar o JSON troca o AAS.
  * Cliente: UaExpert ou qualquer cliente OPC UA em opc.tcp://<ip da placa>:4840.
@@ -29,6 +29,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
+#include "led_strip.h"
 #include "nvs_flash.h"
 
 static const char *TAG = "sinaleiro";
@@ -92,8 +93,22 @@ static struct {
     aas_prop_t *luz_atual, *lampada[NUM_LUZES], *ciclos, *tempo_no_estado, *uptime;
 } p;
 
+/* Cor de cada luz no LED RGB (brilho reduzido: o WS2812 no máximo ofusca) */
+static const uint8_t COR_RGB[NUM_LUZES][3] = {{40, 0, 0}, {0, 40, 0}, {40, 18, 0}};
+static led_strip_handle_t s_led_rgb;
+
 static void configurar_leds(void)
 {
+    if (CONFIG_SINALEIRO_GPIO_RGB >= 0) {
+        led_strip_config_t fita = {.strip_gpio_num = CONFIG_SINALEIRO_GPIO_RGB, .max_leds = 1};
+        led_strip_rmt_config_t rmt = {.resolution_hz = 10 * 1000 * 1000};
+        if (led_strip_new_rmt_device(&fita, &rmt, &s_led_rgb) == ESP_OK) {
+            led_strip_clear(s_led_rgb);
+        } else {
+            ESP_LOGW(TAG, "LED RGB no GPIO %d indisponível", CONFIG_SINALEIRO_GPIO_RGB);
+            s_led_rgb = NULL;
+        }
+    }
     for (int k = 0; k < NUM_LUZES; k++) {
         if (GPIO_LUZ[k] >= 0) {
             gpio_reset_pin(GPIO_LUZ[k]);
@@ -149,6 +164,10 @@ static void mudar_luz(aas_model_t *model, luz_t luz, int64_t ciclos)
         if (GPIO_LUZ[k] >= 0) {
             gpio_set_level(GPIO_LUZ[k], k == luz);
         }
+    }
+    if (s_led_rgb) {
+        led_strip_set_pixel(s_led_rgb, 0, COR_RGB[luz][0], COR_RGB[luz][1], COR_RGB[luz][2]);
+        led_strip_refresh(s_led_rgb);
     }
     ESP_LOGI(TAG, "%s (ciclos completos: %lld)", NOME_LUZ[luz], (long long)ciclos);
 }

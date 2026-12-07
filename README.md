@@ -169,13 +169,14 @@ o mutex do modelo é o único ponto de contato entre a aplicação e o servidor.
 ## Exemplo: sinaleiro
 
 [`examples/sinaleiro`](examples/sinaleiro) é o AAS de um semáforo: 3 submodelos (`Nameplate`,
-`Configuration` com os tempos de cada luz e `Status` atualizado em tempo de execução) e LEDs
-opcionais.
+`Configuration` com os tempos de cada luz e `Status` atualizado em tempo de execução). A luz atual
+aparece no LED RGB endereçável da placa (WS2812; GPIO 48 no ESP32-S3-DevKitC-1 v1.0, configurável)
+e, opcionalmente, em LEDs comuns.
 
 ```bash
 cd examples/sinaleiro
 idf.py set-target esp32s3
-idf.py menuconfig        # Exemplo sinaleiro → SSID e senha do Wi-Fi (e GPIOs dos LEDs, se houver)
+idf.py menuconfig        # Exemplo sinaleiro → SSID e senha do Wi-Fi (e GPIOs dos LEDs)
 idf.py build flash monitor
 ```
 

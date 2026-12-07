@@ -1,0 +1,242 @@
+{
+  "assetAdministrationShells": [
+    {
+      "modelType": "AssetAdministrationShell",
+      "id": "urn:example:aas:traffic-light:001",
+      "idShort": "TrafficLight_AAS",
+      "assetInformation": {
+        "assetKind": "Instance",
+        "globalAssetId": "urn:example:asset:traffic-light:001"
+      },
+      "submodels": [
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:example:sm:nameplate:001"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:example:sm:configuration:001"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:example:sm:status:001"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "submodels": [
+    {
+      "modelType": "Submodel",
+      "id": "urn:example:sm:nameplate:001",
+      "idShort": "Nameplate",
+      "kind": "Instance",
+      "description": [
+        {
+          "language": "en",
+          "text": "Static identification data of the traffic light."
+        }
+      ],
+      "submodelElements": [
+        {
+          "modelType": "Property",
+          "idShort": "ManufacturerName",
+          "valueType": "xs:string",
+          "value": "esp_aas_core example"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "ProductDesignation",
+          "valueType": "xs:string",
+          "value": "Traffic light controller"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "SerialNumber",
+          "valueType": "xs:string",
+          "value": "TL-0001"
+        },
+        {
+          "modelType": "Property",
+          "idShort": "FirmwareVersion",
+          "valueType": "xs:string",
+          "value": "",
+          "description": [
+            {
+              "language": "en",
+              "text": "Filled in by the firmware at boot."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "Submodel",
+      "id": "urn:example:sm:configuration:001",
+      "idShort": "Configuration",
+      "kind": "Instance",
+      "description": [
+        {
+          "language": "en",
+          "text": "Parameters read by the firmware at boot: change the model, not the code."
+        }
+      ],
+      "submodelElements": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "idShort": "Timing",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "RedDuration",
+              "valueType": "xs:int",
+              "value": "5",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: s"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "GreenDuration",
+              "valueType": "xs:int",
+              "value": "4",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: s"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "YellowDuration",
+              "valueType": "xs:int",
+              "value": "2",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: s"
+                }
+              ]
+            }
+          ],
+          "description": [
+            {
+              "language": "en",
+              "text": "Duration of each light."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "Submodel",
+      "id": "urn:example:sm:status:001",
+      "idShort": "Status",
+      "kind": "Instance",
+      "description": [
+        {
+          "language": "en",
+          "text": "Dynamic data updated by the firmware at runtime."
+        }
+      ],
+      "submodelElements": [
+        {
+          "modelType": "Property",
+          "idShort": "CurrentLight",
+          "valueType": "xs:string",
+          "value": "Off",
+          "description": [
+            {
+              "language": "en",
+              "text": "Red, Green, Yellow or Off."
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "idShort": "Lamps",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "Red",
+              "valueType": "xs:boolean",
+              "value": "false"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "Yellow",
+              "valueType": "xs:boolean",
+              "value": "false"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "Green",
+              "valueType": "xs:boolean",
+              "value": "false"
+            }
+          ],
+          "description": [
+            {
+              "language": "en",
+              "text": "State of each lamp."
+            }
+          ]
+        },
+        {
+          "modelType": "Property",
+          "idShort": "CycleCount",
+          "valueType": "xs:long",
+          "value": "0",
+          "description": [
+            {
+              "language": "en",
+              "text": "Completed red-green-yellow cycles."
+            }
+          ]
+        },
+        {
+          "modelType": "Property",
+          "idShort": "TimeInState",
+          "valueType": "xs:double",
+          "value": "0",
+          "description": [
+            {
+              "language": "en",
+              "text": "Unit: s"
+            }
+          ]
+        },
+        {
+          "modelType": "Property",
+          "idShort": "Uptime",
+          "valueType": "xs:long",
+          "value": "0",
+          "description": [
+            {
+              "language": "en",
+              "text": "Unit: s"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -20,22 +20,30 @@
 #define FIXTURE_DIR "test/fixtures"
 #endif
 #define FIXTURE_MEDIDOR FIXTURE_DIR "/energy_meter_aas.json"
+#ifndef EXEMPLOS_DIR
+#define EXEMPLOS_DIR "examples"
+#endif
+/* Modelo de outro ativo (exemplo sinaleiro): a biblioteca não é específica do medidor */
+#define MODELO_SINALEIRO EXEMPLOS_DIR "/sinaleiro/main/sinaleiro_aas.json"
 
-/* Memória em uso no processo (para o teste de vazamento). */
-#if defined(__APPLE__)
-#include <malloc/malloc.h>
-static size_t heap_em_uso(void)
+/* Medida de vazamento: no computador, contagem exata dos blocos alocados pela biblioteca
+ * (test/host/stubs/contagem_alocacao.h); na placa, memória em uso no heap. */
+#if defined(AAS_TESTE_CONTAGEM)
+extern long aas_teste_blocos_vivos;
+static long memoria_em_uso(void)
 {
-    malloc_statistics_t st;
-    malloc_zone_statistics(NULL, &st);
-    return st.size_in_use;
+    return __atomic_load_n(&aas_teste_blocos_vivos, __ATOMIC_RELAXED);
 }
+#define UNIDADE_MEMORIA "blocos"
+#define TOLERANCIA_MEMORIA 0
 #else
 #include "esp_heap_caps.h"
-static size_t heap_em_uso(void)
+static long memoria_em_uso(void)
 {
-    return heap_caps_get_total_size(MALLOC_CAP_DEFAULT) - heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
+    return (long)(heap_caps_get_total_size(MALLOC_CAP_DEFAULT) - heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
 }
+#define UNIDADE_MEMORIA "bytes"
+#define TOLERANCIA_MEMORIA 256 /* o alocador guarda blocos em cache; ver o aquecimento no teste */
 #endif
 
 static aas_model_t *carregar_medidor(void)
@@ -257,29 +265,17 @@ static void ciclos_carga(int n)
     }
 }
 
-#if defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define COM_ASAN 1
-#endif
-#endif
-#if defined(__SANITIZE_ADDRESS__)
-#define COM_ASAN 1
-#endif
-
 void test_09_sem_vazamento(void)
 {
-#ifdef COM_ASAN
-    TEST_IGNORE_MESSAGE("ASan retém memória liberada (quarentena); vazamentos são checados pelo próprio ASan/leaks");
-#endif
-    /* Aquecimento: os alocadores (do macOS e do ESP-IDF) guardam blocos livres em cache nas
-     * primeiras rodadas. Só depois disso o crescimento passa a indicar vazamento. */
+    /* Aquecimento: na placa, o alocador guarda blocos livres em cache nas primeiras rodadas. Só
+     * depois disso o crescimento passa a indicar vazamento. No computador a contagem é exata. */
     ciclos_carga(100);
-    size_t antes = heap_em_uso();
+    long antes = memoria_em_uso();
     ciclos_carga(100);
-    size_t depois = heap_em_uso();
-    long diff = (long)depois - (long)antes;
-    printf("    heap em uso após aquecimento: %zu -> %zu bytes (%+ld em 100 cargas)\n", antes, depois, diff);
-    TEST_ASSERT_TRUE_MESSAGE(diff <= 256, "heap cresceu mais de 256 bytes em 100 cargas");
+    long depois = memoria_em_uso();
+    printf("    memória em uso: %ld -> %ld %s (%+ld em 100 cargas)\n", antes, depois, UNIDADE_MEMORIA,
+           depois - antes);
+    TEST_ASSERT_TRUE_MESSAGE(depois - antes <= TOLERANCIA_MEMORIA, "memória cresceu em 100 cargas: vazamento");
 }
 
 /* 10. Concorrência: escritor e leitor em threads diferentes, com lock */
@@ -337,4 +333,62 @@ void test_10_concorrencia(void)
     aas_prop_get_double(c.v, &v);
     TEST_ASSERT_EQUAL_DOUBLE(10000.0, v);
     aas_model_free(c.m);
+}
+
+/* 11. Outro ativo: o modelo do exemplo sinaleiro (semáforo) carrega e funciona sem nenhuma mudança
+ * na biblioteca, e convive com o modelo do medidor (instâncias independentes). */
+void test_11_modelo_de_outro_ativo(void)
+{
+    aas_model_t *sin = NULL;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_model_load_file(MODELO_SINALEIRO, &sin));
+    aas_model_stats_t st;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_model_get_stats(sin, &st));
+    TEST_ASSERT_EQUAL_UINT16(3, st.submodels);
+    TEST_ASSERT_EQUAL_UINT16(2, st.collections);
+    TEST_ASSERT_EQUAL_UINT16(14, st.properties);
+    TEST_ASSERT_EQUAL_UINT16(0, st.ignored);
+    printf("    modelo do sinaleiro: %u bytes\n", (unsigned)st.bytes);
+
+    /* Configuração lida do AAS (xs:int) */
+    int64_t vermelho = 0, verde = 0, amarelo = 0;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/RedDuration"), &vermelho));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/GreenDuration"), &verde));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/YellowDuration"), &amarelo));
+    TEST_ASSERT_EQUAL_INT64(5, vermelho);
+    TEST_ASSERT_EQUAL_INT64(4, verde);
+    TEST_ASSERT_EQUAL_INT64(2, amarelo);
+
+    /* Atualização do Status como no exemplo: texto, booleanos e xs:long */
+    aas_prop_t *luz = aas_prop_find(sin, "Status/CurrentLight");
+    aas_prop_t *vermelha = aas_prop_find(sin, "Status/Lamps/Red");
+    aas_prop_t *ciclos = aas_prop_find(sin, "Status/CycleCount");
+    TEST_ASSERT_NOT_NULL(luz);
+    TEST_ASSERT_NOT_NULL(vermelha);
+    TEST_ASSERT_NOT_NULL(ciclos);
+    aas_model_lock(sin);
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_string(luz, "Red"));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_bool(vermelha, true));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_int(ciclos, 3000000000LL)); /* cabe em xs:long */
+    aas_model_unlock(sin);
+    char texto[16];
+    bool b = false;
+    int64_t n = 0;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_string(luz, texto, sizeof(texto)));
+    TEST_ASSERT_EQUAL_STRING("Red", texto);
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_bool(vermelha, &b));
+    TEST_ASSERT_TRUE(b);
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(ciclos, &n));
+    TEST_ASSERT_EQUAL_INT64(3000000000LL, n);
+    /* Tipagem estrita também vale aqui: texto numa Property xs:boolean é recusado */
+    TEST_ASSERT_EQUAL_INT(ESP_ERR_INVALID_STATE, aas_prop_set_string(vermelha, "true"));
+
+    /* Dois modelos ao mesmo tempo: cada um só conhece os próprios caminhos */
+    aas_model_t *med = carregar_medidor();
+    TEST_ASSERT_NULL(aas_prop_find(sin, "OperationalData/Measurements/VoltageRMS"));
+    TEST_ASSERT_NULL(aas_prop_find(med, "Status/CurrentLight"));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_set_double(med, "OperationalData/Measurements/VoltageRMS", 127.0));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_string(luz, texto, sizeof(texto)));
+    TEST_ASSERT_EQUAL_STRING("Red", texto);
+    aas_model_free(med);
+    aas_model_free(sin);
 }

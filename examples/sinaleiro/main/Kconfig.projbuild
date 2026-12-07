@@ -1,0 +1,26 @@
+menu "Exemplo sinaleiro"
+
+    config SINALEIRO_WIFI_SSID
+        string "SSID da rede Wi-Fi (2,4 GHz)"
+        default "minha-rede"
+
+    config SINALEIRO_WIFI_PASSWORD
+        string "Senha da rede Wi-Fi"
+        default "minha-senha"
+
+    config SINALEIRO_GPIO_VERMELHO
+        int "GPIO do LED vermelho (-1 = sem LED)"
+        range -1 48
+        default -1
+
+    config SINALEIRO_GPIO_AMARELO
+        int "GPIO do LED amarelo (-1 = sem LED)"
+        range -1 48
+        default -1
+
+    config SINALEIRO_GPIO_VERDE
+        int "GPIO do LED verde (-1 = sem LED)"
+        range -1 48
+        default -1
+
+endmenu

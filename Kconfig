@@ -8,6 +8,16 @@ menu "esp_aas_core"
             A árvore do modelo é acessada poucas vezes por segundo, por isso pode ficar na
             PSRAM sem custo perceptível, liberando SRAM interna para pilhas, DMA e Wi-Fi.
 
+    config AAS_CORE_OPCUA_IN_PSRAM
+        bool "Alocar a memória do open62541 (servidor OPC UA) na PSRAM"
+        depends on SPIRAM
+        default y
+        help
+            Redireciona UA_malloc/UA_calloc/UA_realloc/UA_free para a PSRAM, preservando a SRAM
+            interna para Wi-Fi, lwIP e pilhas. Se a PSRAM estiver cheia, a alocação cai para a
+            SRAM interna. Na prova de viabilidade, liberou ~110 KB de SRAM interna sem custo de
+            latência mensurável.
+
     config AAS_CORE_MAX_PATH_LEN
         int "Tamanho máximo de um caminho de idShorts"
         default 128

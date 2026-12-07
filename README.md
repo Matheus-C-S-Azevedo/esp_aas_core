@@ -212,7 +212,8 @@ podem ser alterados de duas formas, sem mudar nenhuma linha de código:
 - **Pelo cliente OPC UA, com o semáforo funcionando:** são as únicas propriedades graváveis do
   exemplo; o novo tempo vale a partir da próxima vez que a luz acender. Valores fora de 1 a 3600 s
   são recusados (`BadOutOfRange`).
-- **No modelo:** edite `main/sinaleiro_aas.json` (ex.: no AASX Package Explorer) e recompile.
+- **No modelo:** abra `main/sinaleiro_aas.json` no AASX Package Explorer, altere e salve em JSON
+  no mesmo arquivo, e recompile. O JSON do exemplo foi salvo assim pelo Package Explorer.
 
 ## Testes
 

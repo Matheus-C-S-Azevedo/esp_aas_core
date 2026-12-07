@@ -63,7 +63,7 @@ extern "C" {
  * ---------------------------------------------------------------------------------------- */
 
 /**
- * @brief Retorna a versão da biblioteca esp_aas_core (ex.: "0.1.0").
+ * @brief Retorna a versão da biblioteca esp_aas_core (ex.: "1.1.0").
  */
 const char *aas_core_version(void);
 

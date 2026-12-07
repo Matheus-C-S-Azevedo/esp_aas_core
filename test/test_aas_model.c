@@ -349,14 +349,14 @@ void test_11_modelo_de_outro_ativo(void)
     TEST_ASSERT_EQUAL_UINT16(0, st.ignored);
     printf("    modelo do sinaleiro: %u bytes\n", (unsigned)st.bytes);
 
-    /* Configuração lida do AAS (xs:int) */
+    /* Configuração lida do AAS (xs:int; valores definidos no AASX Package Explorer) */
     int64_t vermelho = 0, verde = 0, amarelo = 0;
     TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/RedDuration"), &vermelho));
     TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/GreenDuration"), &verde));
     TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/YellowDuration"), &amarelo));
-    TEST_ASSERT_EQUAL_INT64(5, vermelho);
-    TEST_ASSERT_EQUAL_INT64(4, verde);
-    TEST_ASSERT_EQUAL_INT64(2, amarelo);
+    TEST_ASSERT_EQUAL_INT64(2, vermelho);
+    TEST_ASSERT_EQUAL_INT64(2, verde);
+    TEST_ASSERT_EQUAL_INT64(3, amarelo);
 
     /* Atualização do Status como no exemplo: texto, booleanos e xs:long */
     aas_prop_t *luz = aas_prop_find(sin, "Status/CurrentLight");

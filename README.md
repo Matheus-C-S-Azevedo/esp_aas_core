@@ -47,7 +47,7 @@ No `main/idf_component.yml` do projeto:
 dependencies:
   matheus-c-s-azevedo/esp_aas_core:
     git: https://github.com/Matheus-C-S-Azevedo/esp_aas_core.git
-    version: v1.2.0
+    version: v1.2.1
 ```
 
 Ou, com uma cópia local do repositório:
@@ -212,7 +212,8 @@ podem ser alterados de duas formas, sem mudar nenhuma linha de código:
 - **Pelo cliente OPC UA, com o semáforo funcionando:** são as únicas propriedades graváveis do
   exemplo; o novo tempo vale a partir da próxima vez que a luz acender. Valores fora de 1 a 3600 s
   são recusados (`BadOutOfRange`).
-- **No modelo:** edite `main/sinaleiro_aas.json` (ex.: no AASX Package Explorer) e recompile.
+- **No modelo:** abra `main/sinaleiro_aas.json` no AASX Package Explorer, altere e salve em JSON
+  no mesmo arquivo, e recompile. O JSON do exemplo foi salvo assim pelo Package Explorer.
 
 ## Testes
 
@@ -257,6 +258,8 @@ o suporte à escrita da v1.2 acrescenta 8 B por elemento do modelo e menos de 1,
 - Subconjunto do metamodelo (acima). Sem `ConceptDescription`; unidades podem ir na `description`.
 - Escrita OPC UA apenas em propriedades escalares marcadas pela aplicação; sem métodos
   (`Operation`) nem eventos.
+- Valores escritos pelo cliente ficam na RAM: ao reiniciar, voltam os do JSON. Para persistir,
+  a aplicação pode salvá-los (ex.: NVS) no `on_write`.
 - Sem segurança OPC UA (criptografia e autenticação desligadas no open62541): qualquer cliente na
   rede pode ler e, nas propriedades marcadas, escrever. Use só em rede confiável.
 - Mapeamento OPC UA simplificado (não o nodeset completo da especificação).

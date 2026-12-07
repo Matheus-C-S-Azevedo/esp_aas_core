@@ -1,9 +1,8 @@
 {
   "assetAdministrationShells": [
     {
-      "modelType": "AssetAdministrationShell",
-      "id": "urn:example:aas:traffic-light:001",
       "idShort": "TrafficLight_AAS",
+      "id": "urn:example:aas:traffic-light:001",
       "assetInformation": {
         "assetKind": "Instance",
         "globalAssetId": "urn:example:asset:traffic-light:001"
@@ -36,207 +35,208 @@
             }
           ]
         }
-      ]
+      ],
+      "modelType": "AssetAdministrationShell"
     }
   ],
   "submodels": [
     {
-      "modelType": "Submodel",
-      "id": "urn:example:sm:nameplate:001",
       "idShort": "Nameplate",
-      "kind": "Instance",
       "description": [
         {
           "language": "en",
           "text": "Static identification data of the traffic light."
         }
       ],
+      "id": "urn:example:sm:nameplate:001",
+      "kind": "Instance",
       "submodelElements": [
         {
-          "modelType": "Property",
           "idShort": "ManufacturerName",
           "valueType": "xs:string",
-          "value": "esp_aas_core example"
+          "value": "esp_aas_core example",
+          "modelType": "Property"
         },
         {
-          "modelType": "Property",
           "idShort": "ProductDesignation",
           "valueType": "xs:string",
-          "value": "Traffic light controller"
+          "value": "Traffic light controller",
+          "modelType": "Property"
         },
         {
-          "modelType": "Property",
           "idShort": "SerialNumber",
           "valueType": "xs:string",
-          "value": "TL-0001"
+          "value": "TL-0001",
+          "modelType": "Property"
         },
         {
-          "modelType": "Property",
           "idShort": "FirmwareVersion",
-          "valueType": "xs:string",
-          "value": "",
           "description": [
             {
               "language": "en",
               "text": "Filled in by the firmware at boot."
             }
-          ]
+          ],
+          "valueType": "xs:string",
+          "value": "",
+          "modelType": "Property"
         }
-      ]
+      ],
+      "modelType": "Submodel"
     },
     {
-      "modelType": "Submodel",
-      "id": "urn:example:sm:configuration:001",
       "idShort": "Configuration",
-      "kind": "Instance",
       "description": [
         {
           "language": "en",
           "text": "Parameters read by the firmware at boot: change the model, not the code."
         }
       ],
+      "id": "urn:example:sm:configuration:001",
+      "kind": "Instance",
       "submodelElements": [
         {
-          "modelType": "SubmodelElementCollection",
           "idShort": "Timing",
-          "value": [
-            {
-              "modelType": "Property",
-              "idShort": "RedDuration",
-              "valueType": "xs:int",
-              "value": "5",
-              "description": [
-                {
-                  "language": "en",
-                  "text": "Unit: s"
-                }
-              ]
-            },
-            {
-              "modelType": "Property",
-              "idShort": "GreenDuration",
-              "valueType": "xs:int",
-              "value": "4",
-              "description": [
-                {
-                  "language": "en",
-                  "text": "Unit: s"
-                }
-              ]
-            },
-            {
-              "modelType": "Property",
-              "idShort": "YellowDuration",
-              "valueType": "xs:int",
-              "value": "2",
-              "description": [
-                {
-                  "language": "en",
-                  "text": "Unit: s"
-                }
-              ]
-            }
-          ],
           "description": [
             {
               "language": "en",
               "text": "Duration of each light."
             }
-          ]
+          ],
+          "value": [
+            {
+              "idShort": "RedDuration",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: s"
+                }
+              ],
+              "valueType": "xs:int",
+              "value": "2",
+              "modelType": "Property"
+            },
+            {
+              "idShort": "GreenDuration",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: s"
+                }
+              ],
+              "valueType": "xs:int",
+              "value": "2",
+              "modelType": "Property"
+            },
+            {
+              "idShort": "YellowDuration",
+              "description": [
+                {
+                  "language": "en",
+                  "text": "Unit: s"
+                }
+              ],
+              "valueType": "xs:int",
+              "value": "3",
+              "modelType": "Property"
+            }
+          ],
+          "modelType": "SubmodelElementCollection"
         }
-      ]
+      ],
+      "modelType": "Submodel"
     },
     {
-      "modelType": "Submodel",
-      "id": "urn:example:sm:status:001",
       "idShort": "Status",
-      "kind": "Instance",
       "description": [
         {
           "language": "en",
           "text": "Dynamic data updated by the firmware at runtime."
         }
       ],
+      "id": "urn:example:sm:status:001",
+      "kind": "Instance",
       "submodelElements": [
         {
-          "modelType": "Property",
           "idShort": "CurrentLight",
-          "valueType": "xs:string",
-          "value": "Off",
           "description": [
             {
               "language": "en",
               "text": "Red, Green, Yellow or Off."
             }
-          ]
+          ],
+          "valueType": "xs:string",
+          "value": "Off",
+          "modelType": "Property"
         },
         {
-          "modelType": "SubmodelElementCollection",
           "idShort": "Lamps",
-          "value": [
-            {
-              "modelType": "Property",
-              "idShort": "Red",
-              "valueType": "xs:boolean",
-              "value": "false"
-            },
-            {
-              "modelType": "Property",
-              "idShort": "Yellow",
-              "valueType": "xs:boolean",
-              "value": "false"
-            },
-            {
-              "modelType": "Property",
-              "idShort": "Green",
-              "valueType": "xs:boolean",
-              "value": "false"
-            }
-          ],
           "description": [
             {
               "language": "en",
               "text": "State of each lamp."
             }
-          ]
+          ],
+          "value": [
+            {
+              "idShort": "Red",
+              "valueType": "xs:boolean",
+              "value": "false",
+              "modelType": "Property"
+            },
+            {
+              "idShort": "Yellow",
+              "valueType": "xs:boolean",
+              "value": "false",
+              "modelType": "Property"
+            },
+            {
+              "idShort": "Green",
+              "valueType": "xs:boolean",
+              "value": "false",
+              "modelType": "Property"
+            }
+          ],
+          "modelType": "SubmodelElementCollection"
         },
         {
-          "modelType": "Property",
           "idShort": "CycleCount",
-          "valueType": "xs:long",
-          "value": "0",
           "description": [
             {
               "language": "en",
               "text": "Completed red-green-yellow cycles."
             }
-          ]
-        },
-        {
-          "modelType": "Property",
-          "idShort": "TimeInState",
-          "valueType": "xs:double",
-          "value": "0",
-          "description": [
-            {
-              "language": "en",
-              "text": "Unit: s"
-            }
-          ]
-        },
-        {
-          "modelType": "Property",
-          "idShort": "Uptime",
+          ],
           "valueType": "xs:long",
           "value": "0",
+          "modelType": "Property"
+        },
+        {
+          "idShort": "TimeInState",
           "description": [
             {
               "language": "en",
               "text": "Unit: s"
             }
-          ]
+          ],
+          "valueType": "xs:double",
+          "value": "0",
+          "modelType": "Property"
+        },
+        {
+          "idShort": "Uptime",
+          "description": [
+            {
+              "language": "en",
+              "text": "Unit: s"
+            }
+          ],
+          "valueType": "xs:long",
+          "value": "0",
+          "modelType": "Property"
         }
-      ]
+      ],
+      "modelType": "Submodel"
     }
   ]
 }

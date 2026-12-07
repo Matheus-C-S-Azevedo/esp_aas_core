@@ -8,7 +8,8 @@
  *
  * Mostra o uso completo da biblioteca com um ativo diferente do medidor de energia do TCC:
  *   1. carrega o modelo AAS (JSON V3 embutido no firmware);
- *   2. lê a configuração do próprio AAS (tempos de cada luz em Configuration/Timing);
+ *   2. lê a configuração do próprio AAS (tempos de cada luz em Configuration/Timing) e
+ *      permite que um cliente OPC UA altere esses tempos com o semáforo em funcionamento;
  *   3. sobe o servidor OPC UA montado a partir do modelo;
  *   4. atualiza o submodelo Status a cada mudança de luz, de forma atômica (lock/unlock),
  *      e mostra a luz no LED RGB da placa e/ou em LEDs comuns (GPIOs no menuconfig).
@@ -91,7 +92,16 @@ static const int GPIO_LUZ[NUM_LUZES] = {CONFIG_SINALEIRO_GPIO_VERMELHO, CONFIG_S
 /* Handles resolvidos uma vez no boot: no laço não há busca de texto no modelo */
 static struct {
     aas_prop_t *luz_atual, *lampada[NUM_LUZES], *ciclos, *tempo_no_estado, *uptime;
+    aas_prop_t *duracao[NUM_LUZES];
 } p;
+
+static const char *const CAMINHO_DURACAO[NUM_LUZES] = {
+    "Configuration/Timing/RedDuration",
+    "Configuration/Timing/GreenDuration",
+    "Configuration/Timing/YellowDuration",
+};
+#define DURACAO_MIN_S 1
+#define DURACAO_MAX_S 3600
 
 /* Cor de cada luz no LED RGB (brilho reduzido: o WS2812 no máximo ofusca) */
 static const uint8_t COR_RGB[NUM_LUZES][3] = {{40, 0, 0}, {0, 40, 0}, {40, 18, 0}};
@@ -127,25 +137,40 @@ static esp_err_t resolver_handles(aas_model_t *model)
     p.ciclos = aas_prop_find(model, "Status/CycleCount");
     p.tempo_no_estado = aas_prop_find(model, "Status/TimeInState");
     p.uptime = aas_prop_find(model, "Status/Uptime");
+    for (int k = 0; k < NUM_LUZES; k++) {
+        p.duracao[k] = aas_prop_find(model, CAMINHO_DURACAO[k]);
+    }
     for (size_t k = 0; k < sizeof(p) / sizeof(aas_prop_t *); k++) {
         if (((aas_prop_t **)&p)[k] == NULL) {
-            ESP_LOGE(TAG, "Modelo sem uma das propriedades de Status");
+            ESP_LOGE(TAG, "Modelo sem uma das propriedades de Status/Configuration");
             return ESP_ERR_NOT_FOUND;
         }
     }
     return ESP_OK;
 }
 
-/* Tempo de cada luz, lido do AAS (Configuration/Timing). Recalibrar = editar o modelo. */
-static int ler_duracao_s(aas_model_t *model, const char *caminho)
+/* Tempo de cada luz, lido do AAS (Configuration/Timing) a cada mudança de luz: um novo
+ * valor, vindo do JSON ou escrito por um cliente OPC UA, vale a partir da próxima vez. */
+static int ler_duracao_s(luz_t luz)
 {
     int64_t s = 0;
-    aas_prop_t *prop = aas_prop_find(model, caminho);
-    if (prop == NULL || aas_prop_get_int(prop, &s) != ESP_OK || s < 1 || s > 3600) {
-        ESP_LOGW(TAG, "%s ausente ou fora da faixa: usando 3 s", caminho);
+    if (aas_prop_get_int(p.duracao[luz], &s) != ESP_OK || s < DURACAO_MIN_S || s > DURACAO_MAX_S) {
+        ESP_LOGW(TAG, "%s fora da faixa: usando 3 s", CAMINHO_DURACAO[luz]);
         return 3;
     }
     return (int)s;
+}
+
+/* Validação das escritas remotas: o cliente recebe BadOutOfRange fora de 1 a 3600 s */
+static esp_err_t ao_escrever_duracao(aas_prop_t *prop, void *ctx)
+{
+    int64_t s = 0;
+    aas_prop_get_int(prop, &s);
+    if (s < DURACAO_MIN_S || s > DURACAO_MAX_S) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    ESP_LOGI(TAG, "%s = %lld s (escrito via OPC UA)", (const char *)ctx, (long long)s);
+    return ESP_OK;
 }
 
 /* Publica a nova luz: todas as propriedades mudam juntas para o cliente OPC UA */
@@ -193,14 +218,12 @@ void app_main(void)
     ESP_ERROR_CHECK(resolver_handles(model));
     aas_set_string(model, "Nameplate/FirmwareVersion", esp_app_get_description()->version);
 
-    /* 2. Configuração lida do próprio AAS */
-    int duracao_s[NUM_LUZES] = {
-        [LUZ_VERMELHO] = ler_duracao_s(model, "Configuration/Timing/RedDuration"),
-        [LUZ_VERDE] = ler_duracao_s(model, "Configuration/Timing/GreenDuration"),
-        [LUZ_AMARELO] = ler_duracao_s(model, "Configuration/Timing/YellowDuration"),
-    };
-    ESP_LOGI(TAG, "Tempos (s): vermelho %d, verde %d, amarelo %d", duracao_s[LUZ_VERMELHO],
-             duracao_s[LUZ_VERDE], duracao_s[LUZ_AMARELO]);
+    /* 2. Configuração lida do próprio AAS; só os tempos aceitam escrita remota */
+    for (int k = 0; k < NUM_LUZES; k++) {
+        aas_prop_set_writable(p.duracao[k], true, ao_escrever_duracao, (void *)CAMINHO_DURACAO[k]);
+    }
+    ESP_LOGI(TAG, "Tempos (s): vermelho %d, verde %d, amarelo %d", ler_duracao_s(LUZ_VERMELHO),
+             ler_duracao_s(LUZ_VERDE), ler_duracao_s(LUZ_AMARELO));
 
     /* 3. Servidor OPC UA montado a partir do modelo */
     conectar_wifi();
@@ -217,7 +240,8 @@ void app_main(void)
     int64_t ciclos = 0;
     while (true) {
         mudar_luz(model, luz, ciclos);
-        for (int s = 1; s <= duracao_s[luz]; s++) {
+        int duracao_s = ler_duracao_s(luz);
+        for (int s = 1; s <= duracao_s; s++) {
             vTaskDelay(pdMS_TO_TICKS(1000));
             aas_model_lock(model);
             aas_prop_set_double(p.tempo_no_estado, s);

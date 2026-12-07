@@ -20,6 +20,11 @@
 #define FIXTURE_DIR "test/fixtures"
 #endif
 #define FIXTURE_MEDIDOR FIXTURE_DIR "/energy_meter_aas.json"
+#ifndef EXEMPLOS_DIR
+#define EXEMPLOS_DIR "examples"
+#endif
+/* Modelo de outro ativo (exemplo sinaleiro): a biblioteca não é específica do medidor */
+#define MODELO_SINALEIRO EXEMPLOS_DIR "/sinaleiro/main/sinaleiro_aas.json"
 
 /* Medida de vazamento: no computador, contagem exata dos blocos alocados pela biblioteca
  * (test/host/stubs/contagem_alocacao.h); na placa, memória em uso no heap. */
@@ -328,4 +333,62 @@ void test_10_concorrencia(void)
     aas_prop_get_double(c.v, &v);
     TEST_ASSERT_EQUAL_DOUBLE(10000.0, v);
     aas_model_free(c.m);
+}
+
+/* 11. Outro ativo: o modelo do exemplo sinaleiro (semáforo) carrega e funciona sem nenhuma mudança
+ * na biblioteca, e convive com o modelo do medidor (instâncias independentes). */
+void test_11_modelo_de_outro_ativo(void)
+{
+    aas_model_t *sin = NULL;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_model_load_file(MODELO_SINALEIRO, &sin));
+    aas_model_stats_t st;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_model_get_stats(sin, &st));
+    TEST_ASSERT_EQUAL_UINT16(3, st.submodels);
+    TEST_ASSERT_EQUAL_UINT16(2, st.collections);
+    TEST_ASSERT_EQUAL_UINT16(14, st.properties);
+    TEST_ASSERT_EQUAL_UINT16(0, st.ignored);
+    printf("    modelo do sinaleiro: %u bytes\n", (unsigned)st.bytes);
+
+    /* Configuração lida do AAS (xs:int) */
+    int64_t vermelho = 0, verde = 0, amarelo = 0;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/RedDuration"), &vermelho));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/GreenDuration"), &verde));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(aas_prop_find(sin, "Configuration/Timing/YellowDuration"), &amarelo));
+    TEST_ASSERT_EQUAL_INT64(5, vermelho);
+    TEST_ASSERT_EQUAL_INT64(4, verde);
+    TEST_ASSERT_EQUAL_INT64(2, amarelo);
+
+    /* Atualização do Status como no exemplo: texto, booleanos e xs:long */
+    aas_prop_t *luz = aas_prop_find(sin, "Status/CurrentLight");
+    aas_prop_t *vermelha = aas_prop_find(sin, "Status/Lamps/Red");
+    aas_prop_t *ciclos = aas_prop_find(sin, "Status/CycleCount");
+    TEST_ASSERT_NOT_NULL(luz);
+    TEST_ASSERT_NOT_NULL(vermelha);
+    TEST_ASSERT_NOT_NULL(ciclos);
+    aas_model_lock(sin);
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_string(luz, "Red"));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_bool(vermelha, true));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_int(ciclos, 3000000000LL)); /* cabe em xs:long */
+    aas_model_unlock(sin);
+    char texto[16];
+    bool b = false;
+    int64_t n = 0;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_string(luz, texto, sizeof(texto)));
+    TEST_ASSERT_EQUAL_STRING("Red", texto);
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_bool(vermelha, &b));
+    TEST_ASSERT_TRUE(b);
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_int(ciclos, &n));
+    TEST_ASSERT_EQUAL_INT64(3000000000LL, n);
+    /* Tipagem estrita também vale aqui: texto numa Property xs:boolean é recusado */
+    TEST_ASSERT_EQUAL_INT(ESP_ERR_INVALID_STATE, aas_prop_set_string(vermelha, "true"));
+
+    /* Dois modelos ao mesmo tempo: cada um só conhece os próprios caminhos */
+    aas_model_t *med = carregar_medidor();
+    TEST_ASSERT_NULL(aas_prop_find(sin, "OperationalData/Measurements/VoltageRMS"));
+    TEST_ASSERT_NULL(aas_prop_find(med, "Status/CurrentLight"));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_set_double(med, "OperationalData/Measurements/VoltageRMS", 127.0));
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_string(luz, texto, sizeof(texto)));
+    TEST_ASSERT_EQUAL_STRING("Red", texto);
+    aas_model_free(med);
+    aas_model_free(sin);
 }

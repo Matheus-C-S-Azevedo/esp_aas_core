@@ -15,7 +15,8 @@ SRCS := main.c contagem_alocacao.c ../test_aas_model.c ../../src/aas_core.c \
         $(UNITY_DIR)/unity.c $(CJSON_DIR)/cJSON.c
 CFLAGS := -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter \
           -Istubs -I../../include -I../../src -I$(UNITY_DIR) -I$(CJSON_DIR) \
-          -DUNITY_INCLUDE_DOUBLE -DFIXTURE_DIR='"$(abspath ../fixtures)"' -DAAS_TESTE_CONTAGEM
+          -DUNITY_INCLUDE_DOUBLE -DFIXTURE_DIR='"$(abspath ../fixtures)"' -DAAS_TESTE_CONTAGEM \
+          -DEXEMPLOS_DIR='"$(abspath ../../examples)"'
 OUT := build
 
 .PHONY: test asan clean

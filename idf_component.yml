@@ -1,4 +1,4 @@
-version: "1.1.0"
+version: "1.2.0"
 description: "Asset Administration Shell (AAS) embarcado para ESP32, exposto via OPC UA"
 url: "https://github.com/Matheus-C-S-Azevedo/esp_aas_core"
 repository: "https://github.com/Matheus-C-S-Azevedo/esp_aas_core.git"

@@ -1,0 +1,5 @@
+# ESP32-S3 com PSRAM octal (ex.: módulos N8R8 e N16R8). Em módulos sem PSRAM, a placa inicia
+# normalmente e o modelo e o open62541 ficam na SRAM interna.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y

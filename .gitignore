@@ -16,3 +16,4 @@ dependencies.lock
 # Python
 __pycache__/
 *.pyc
+sdkconfig.local

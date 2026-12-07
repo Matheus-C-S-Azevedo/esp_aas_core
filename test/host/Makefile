@@ -10,11 +10,12 @@ IDF_PATH  ?= $(HOME)/.espressif/v6.0.2/esp-idf
 CJSON_DIR ?= ../../../tcc_poc/firmware/managed_components/espressif__cjson/cJSON
 UNITY_DIR := $(IDF_PATH)/components/unity/unity/src
 
-SRCS := main.c ../test_aas_model.c ../../src/aas_model.c ../../src/aas_core.c \
+# src/aas_model.c é compilado à parte, com a contagem de alocações (stubs/contagem_alocacao.h)
+SRCS := main.c contagem_alocacao.c ../test_aas_model.c ../../src/aas_core.c \
         $(UNITY_DIR)/unity.c $(CJSON_DIR)/cJSON.c
 CFLAGS := -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter \
           -Istubs -I../../include -I../../src -I$(UNITY_DIR) -I$(CJSON_DIR) \
-          -DUNITY_INCLUDE_DOUBLE -DFIXTURE_DIR='"$(abspath ../fixtures)"'
+          -DUNITY_INCLUDE_DOUBLE -DFIXTURE_DIR='"$(abspath ../fixtures)"' -DAAS_TESTE_CONTAGEM
 OUT := build
 
 .PHONY: test asan clean
@@ -25,9 +26,15 @@ asan: CFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer
 asan: clean $(OUT)/testes
 	./$(OUT)/testes
 
-$(OUT)/testes: $(SRCS) $(wildcard ../../include/*.h ../../src/*.h stubs/*.h stubs/*/*.h)
+HEADERS := $(wildcard ../../include/*.h ../../src/*.h stubs/*.h stubs/*/*.h)
+
+$(OUT)/aas_model.o: ../../src/aas_model.c $(HEADERS)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) $(SRCS) -o $@ -lpthread
+	$(CC) $(CFLAGS) -include stubs/contagem_alocacao.h -c $< -o $@
+
+$(OUT)/testes: $(SRCS) $(OUT)/aas_model.o $(HEADERS)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) $(SRCS) $(OUT)/aas_model.o -o $@ -lpthread
 
 clean:
 	rm -rf $(OUT)

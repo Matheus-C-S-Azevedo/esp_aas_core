@@ -21,21 +21,24 @@
 #endif
 #define FIXTURE_MEDIDOR FIXTURE_DIR "/energy_meter_aas.json"
 
-/* Memória em uso no processo (para o teste de vazamento). */
-#if defined(__APPLE__)
-#include <malloc/malloc.h>
-static size_t heap_em_uso(void)
+/* Medida de vazamento: no computador, contagem exata dos blocos alocados pela biblioteca
+ * (test/host/stubs/contagem_alocacao.h); na placa, memória em uso no heap. */
+#if defined(AAS_TESTE_CONTAGEM)
+extern long aas_teste_blocos_vivos;
+static long memoria_em_uso(void)
 {
-    malloc_statistics_t st;
-    malloc_zone_statistics(NULL, &st);
-    return st.size_in_use;
+    return __atomic_load_n(&aas_teste_blocos_vivos, __ATOMIC_RELAXED);
 }
+#define UNIDADE_MEMORIA "blocos"
+#define TOLERANCIA_MEMORIA 0
 #else
 #include "esp_heap_caps.h"
-static size_t heap_em_uso(void)
+static long memoria_em_uso(void)
 {
-    return heap_caps_get_total_size(MALLOC_CAP_DEFAULT) - heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
+    return (long)(heap_caps_get_total_size(MALLOC_CAP_DEFAULT) - heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
 }
+#define UNIDADE_MEMORIA "bytes"
+#define TOLERANCIA_MEMORIA 256 /* o alocador guarda blocos em cache; ver o aquecimento no teste */
 #endif
 
 static aas_model_t *carregar_medidor(void)
@@ -257,29 +260,17 @@ static void ciclos_carga(int n)
     }
 }
 
-#if defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define COM_ASAN 1
-#endif
-#endif
-#if defined(__SANITIZE_ADDRESS__)
-#define COM_ASAN 1
-#endif
-
 void test_09_sem_vazamento(void)
 {
-#ifdef COM_ASAN
-    TEST_IGNORE_MESSAGE("ASan retém memória liberada (quarentena); vazamentos são checados pelo próprio ASan/leaks");
-#endif
-    /* Aquecimento: os alocadores (do macOS e do ESP-IDF) guardam blocos livres em cache nas
-     * primeiras rodadas. Só depois disso o crescimento passa a indicar vazamento. */
+    /* Aquecimento: na placa, o alocador guarda blocos livres em cache nas primeiras rodadas. Só
+     * depois disso o crescimento passa a indicar vazamento. No computador a contagem é exata. */
     ciclos_carga(100);
-    size_t antes = heap_em_uso();
+    long antes = memoria_em_uso();
     ciclos_carga(100);
-    size_t depois = heap_em_uso();
-    long diff = (long)depois - (long)antes;
-    printf("    heap em uso após aquecimento: %zu -> %zu bytes (%+ld em 100 cargas)\n", antes, depois, diff);
-    TEST_ASSERT_TRUE_MESSAGE(diff <= 256, "heap cresceu mais de 256 bytes em 100 cargas");
+    long depois = memoria_em_uso();
+    printf("    memória em uso: %ld -> %ld %s (%+ld em 100 cargas)\n", antes, depois, UNIDADE_MEMORIA,
+           depois - antes);
+    TEST_ASSERT_TRUE_MESSAGE(depois - antes <= TOLERANCIA_MEMORIA, "memória cresceu em 100 cargas: vazamento");
 }
 
 /* 10. Concorrência: escritor e leitor em threads diferentes, com lock */

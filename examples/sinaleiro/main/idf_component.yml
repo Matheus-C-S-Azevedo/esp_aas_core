@@ -2,3 +2,5 @@ dependencies:
   matheus-c-s-azevedo/esp_aas_core:
     version: "*"
     override_path: "../../../"
+  # LED RGB endereçável (WS2812) da placa, opcional (CONFIG_SINALEIRO_GPIO_RGB)
+  espressif/led_strip: "^3.0.0"

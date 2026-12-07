@@ -18,6 +18,7 @@ void test_08_elemento_nao_suportado(void);
 void test_09_sem_vazamento(void);
 void test_10_concorrencia(void);
 void test_11_modelo_de_outro_ativo(void);
+void test_12_permissao_de_escrita(void);
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -36,5 +37,6 @@ int main(void)
     RUN_TEST(test_09_sem_vazamento);
     RUN_TEST(test_10_concorrencia);
     RUN_TEST(test_11_modelo_de_outro_ativo);
+    RUN_TEST(test_12_permissao_de_escrita);
     return UNITY_END();
 }

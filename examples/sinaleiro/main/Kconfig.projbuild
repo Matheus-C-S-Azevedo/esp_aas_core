@@ -8,6 +8,15 @@ menu "Exemplo sinaleiro"
         string "Senha da rede Wi-Fi"
         default "minha-senha"
 
+    config SINALEIRO_GPIO_RGB
+        int "GPIO do LED RGB endereçável (WS2812) da placa (-1 = sem LED RGB)"
+        range -1 48
+        default 48 if IDF_TARGET_ESP32S3
+        default -1
+        help
+            O ESP32-S3-DevKitC-1 v1.0 (e a maioria dos clones) tem um WS2812 no GPIO 48; a
+            revisão v1.1 usa o GPIO 38. O LED mostra a cor da luz atual do semáforo.
+
     config SINALEIRO_GPIO_VERMELHO
         int "GPIO do LED vermelho (-1 = sem LED)"
         range -1 48

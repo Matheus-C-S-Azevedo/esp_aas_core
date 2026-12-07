@@ -5,7 +5,7 @@
 
 #include "aas_core.h"
 
-#define AAS_CORE_VERSION "1.1.0"
+#define AAS_CORE_VERSION "1.2.0"
 
 const char *aas_core_version(void)
 {

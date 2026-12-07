@@ -21,6 +21,9 @@ exemplo [`sinaleiro`](examples/sinaleiro).
 - **API simples e segura entre tasks e núcleos:** endereçamento pelo caminho de idShorts
   (`"Status/Lamps/Red"`), tipagem estrita conforme o `valueType`, atualização atômica de várias
   propriedades com `aas_model_lock()`/`aas_model_unlock()`.
+- **Escrita pelo cliente OPC UA, opcional e por propriedade:** a aplicação escolhe quais
+  propriedades aceitam escrita (ex.: parâmetros de configuração); o servidor confere o tipo e uma
+  função da aplicação pode validar o valor e é avisada da mudança, sem varredura periódica.
 - **Pensado para pouca memória:** modelo e open62541 na PSRAM (opcional) e textos que reaproveitam
   o bloco em escritas periódicas (atualizar o modelo não aloca nem fragmenta o heap).
 - **Carimbos de tempo corretos:** `SourceTimestamp` = horário da última escrita de cada propriedade;
@@ -44,7 +47,7 @@ No `main/idf_component.yml` do projeto:
 dependencies:
   matheus-c-s-azevedo/esp_aas_core:
     git: https://github.com/Matheus-C-S-Azevedo/esp_aas_core.git
-    version: v1.1.0
+    version: v1.2.0
 ```
 
 Ou, com uma cópia local do repositório:
@@ -67,6 +70,14 @@ O cJSON vem do ESP Component Registry (`espressif/cjson`) e o open62541 já est�
 extern const char modelo_inicio[] asm("_binary_meu_ativo_aas_json_start");  // EMBED_TXTFILES
 extern const char modelo_fim[]    asm("_binary_meu_ativo_aas_json_end");
 
+// Chamada quando um cliente OPC UA escreve o fator (já gravado); != ESP_OK desfaz a escrita
+static esp_err_t validar_fator(aas_prop_t *prop, void *ctx)
+{
+    double k;
+    aas_prop_get_double(prop, &k);
+    return (k > 0) ? ESP_OK : ESP_ERR_INVALID_ARG;
+}
+
 void app_main(void)
 {
     // 1. Modelo AAS a partir do JSON
@@ -81,7 +92,11 @@ void app_main(void)
     aas_prop_t *v = aas_prop_find(model, "OperationalData/Measurements/VoltageRMS");
     aas_prop_t *i = aas_prop_find(model, "OperationalData/Measurements/CurrentRMS");
 
-    // 4. Servidor OPC UA (depois de conectar ao Wi-Fi)
+    // 4. (Opcional) parâmetro que o cliente OPC UA pode alterar, validado pela aplicação
+    aas_prop_set_writable(aas_prop_find(model, "TechnicalData/Calibration/VoltageFactor"),
+                          true, validar_fator, NULL);
+
+    // 5. Servidor OPC UA (depois de conectar ao Wi-Fi)
     aas_server_config_t cfg = AAS_SERVER_CONFIG_DEFAULT();
     cfg.endpoint_host = "192.168.0.42";          // IP da placa
     aas_server_t *server;
@@ -105,6 +120,7 @@ A API completa, com a descrição de cada função e dos códigos de erro, está
 | Modelo | `aas_model_load_json`, `aas_model_load_file`, `aas_model_free`, `aas_model_get_stats` |
 | Atualização atômica | `aas_model_lock`, `aas_model_unlock` |
 | Por handle (laço periódico) | `aas_prop_find`, `aas_prop_type`, `aas_prop_set_{double,int,bool,string}`, `aas_prop_get_{double,int,bool,string}` |
+| Escrita remota (OPC UA) | `aas_prop_set_writable`, `aas_prop_is_writable` |
 | Por caminho (uso ocasional) | `aas_get_double`, `aas_set_double`, `aas_set_int`, `aas_set_string` |
 | Servidor OPC UA | `aas_server_start`, `aas_server_stop`, `aas_server_stack_min_free` |
 
@@ -132,7 +148,7 @@ Validações na carga: JSON malformado, `idShort` repetido no mesmo nível e val
 | AAS | OPC UA |
 |---|---|
 | AAS, Submodel, SubmodelElementCollection | `Object` (`BaseObjectType`) |
-| Property | `Variable` (`BaseDataVariableType`), somente leitura |
+| Property | `Variable` (`BaseDataVariableType`); somente leitura, ou leitura e escrita se marcada com `aas_prop_set_writable` |
 | `id`, `globalAssetId`, `assetKind` | `Variable` (`PropertyType`) via `HasProperty` |
 | `xs:boolean`, `xs:int`, `xs:long`, `xs:float`, `xs:double` | `Boolean`, `Int32`, `Int64`, `Float`, `Double` |
 | `xs:dateTime` | `DateTime` |
@@ -145,6 +161,15 @@ Validações na carga: JSON malformado, `idShort` repetido no mesmo nível e val
 - **Valores:** lidos do modelo a cada leitura do cliente, com `SourceTimestamp` da última escrita.
   Antes de o relógio ser sincronizado (horário anterior a 2020), o `SourceTimestamp` é omitido em
   vez de informar uma data errada.
+- **Escrita:** só nas propriedades marcadas (`AccessLevel` = 3; as demais têm 1). O valor deve ser
+  escalar e do tipo OPC UA exato da tabela acima (ex.: `Int32` para `xs:int`). Respostas:
+
+  | Situação | StatusCode |
+  |---|---|
+  | Aceita | `Good` (o `SourceTimestamp` passa a ser o horário da escrita) |
+  | Propriedade não marcada | `BadUserAccessDenied` |
+  | Tipo diferente (ex.: `Double` ou `Int64` numa `xs:int`) | `BadTypeMismatch` |
+  | Recusada pela função de validação da aplicação | `BadOutOfRange` (o valor anterior é mantido) |
 
 O mapeamento segue a forma da especificação OPC UA para AAS, mas é simplificado: a especificação
 completa exigiria o nodeset de tipos do AAS e o namespace 0 completo (o build usa o reduzido).
@@ -169,19 +194,25 @@ o mutex do modelo é o único ponto de contato entre a aplicação e o servidor.
 ## Exemplo: sinaleiro
 
 [`examples/sinaleiro`](examples/sinaleiro) é o AAS de um semáforo: 3 submodelos (`Nameplate`,
-`Configuration` com os tempos de cada luz e `Status` atualizado em tempo de execução) e LEDs
-opcionais.
+`Configuration` com os tempos de cada luz e `Status` atualizado em tempo de execução). A luz atual
+aparece no LED RGB endereçável da placa (WS2812; GPIO 48 no ESP32-S3-DevKitC-1 v1.0, configurável)
+e, opcionalmente, em LEDs comuns.
 
 ```bash
 cd examples/sinaleiro
 idf.py set-target esp32s3
-idf.py menuconfig        # Exemplo sinaleiro → SSID e senha do Wi-Fi (e GPIOs dos LEDs, se houver)
+idf.py menuconfig        # Exemplo sinaleiro → SSID e senha do Wi-Fi (e GPIOs dos LEDs)
 idf.py build flash monitor
 ```
 
 Depois, conecte um cliente OPC UA (ex.: UaExpert) em `opc.tcp://<ip da placa>:4840` e acompanhe
-`Status/CurrentLight` mudando. Para mudar os tempos, edite `main/sinaleiro_aas.json` (ou regenere
-com `gerar_modelo.py`): nenhuma linha de código muda.
+`Status/CurrentLight` mudando. Os tempos (`Configuration/Timing/*Duration`, `Int32`, em segundos)
+podem ser alterados de duas formas, sem mudar nenhuma linha de código:
+
+- **Pelo cliente OPC UA, com o semáforo funcionando:** são as únicas propriedades graváveis do
+  exemplo; o novo tempo vale a partir da próxima vez que a luz acender. Valores fora de 1 a 3600 s
+  são recusados (`BadOutOfRange`).
+- **No modelo:** edite `main/sinaleiro_aas.json` (ex.: no AASX Package Explorer) e recompile.
 
 ## Testes
 
@@ -202,25 +233,32 @@ make asan     # com AddressSanitizer + UndefinedBehaviorSanitizer
 | 9 | Vazamento: 0 blocos remanescentes após 100 cargas (contagem exata de alocações) |
 | 10 | Concorrência: leituras e escritas em threads diferentes, 0 inconsistências |
 | 11 | Outro ativo (modelo do sinaleiro) e dois modelos simultâneos independentes |
+| 12 | Permissão de escrita remota: desligada por padrão, habilitada por propriedade |
+
+A escrita pelo OPC UA (nível de acesso, tipos, validação e efeito no ciclo do semáforo) foi
+verificada na placa com um cliente [asyncua](https://github.com/FreeOpcUa/opcua-asyncio).
 
 ## Desempenho medido (ESP32-S3 N16R8, 240 MHz)
 
 | | Medidor de energia | Sinaleiro |
 |---|---|---|
 | Modelo (Submodels / coleções / propriedades) | 3 / 5 / 39 | 3 / 2 / 14 |
-| Memória do modelo (PSRAM) | 4 743 B | 2 061 B |
-| Carga do JSON | 11,7 ms | — |
-| Nós OPC UA criados | 54 em 78 ms | 26 em 50 ms |
+| Memória do modelo (PSRAM) | 5 119 B | 2 213 B |
+| Carga do JSON | 11,9 ms | — |
+| Nós OPC UA criados | 54 em 86 ms | 26 em 50 ms |
 
 No firmware do medidor, comparado ao mesmo servidor OPC UA sem AAS: **+0 KB de SRAM interna**,
 +35 KB de PSRAM e +32,8 KB de flash; latência de leitura mediana de 13,3 ms (contra 12,8 ms) por
-Wi-Fi; 14 h de operação contínua sem reinicialização e sem perda de memória.
+Wi-Fi; 14 h de operação contínua sem reinicialização e sem perda de memória (medições da v1.1;
+o suporte à escrita da v1.2 acrescenta 8 B por elemento do modelo e menos de 1,1 KB de flash).
 
 ## Limitações
 
 - Subconjunto do metamodelo (acima). Sem `ConceptDescription`; unidades podem ir na `description`.
-- OPC UA somente leitura; sem escrita nem métodos.
-- Sem segurança OPC UA (criptografia e autenticação desligadas no open62541).
+- Escrita OPC UA apenas em propriedades escalares marcadas pela aplicação; sem métodos
+  (`Operation`) nem eventos.
+- Sem segurança OPC UA (criptografia e autenticação desligadas no open62541): qualquer cliente na
+  rede pode ler e, nas propriedades marcadas, escrever. Use só em rede confiável.
 - Mapeamento OPC UA simplificado (não o nodeset completo da especificação).
 - Um AAS por ambiente JSON.
 

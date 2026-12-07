@@ -41,7 +41,10 @@ typedef struct aas_elem {
         bool b;
     } value;
     size_t str_cap;             /* capacidade alocada de value.s (reaproveitada nas escritas) */
+    bool writable;              /* clientes OPC UA podem escrever (ocupa o alinhamento livre) */
     int64_t timestamp_us;       /* última escrita, em µs desde 1970 (0 = valor do JSON) */
+    aas_write_cb_t on_write;    /* chamada após uma escrita remota aceita, ou NULL */
+    void *on_write_ctx;
 } aas_elem_t;
 
 /* O handle público aas_prop_t aponta para um aas_elem_t do tipo AAS_ELEM_PROPERTY. */

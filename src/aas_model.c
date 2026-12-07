@@ -717,6 +717,25 @@ esp_err_t aas_prop_set_string(aas_prop_t *prop, const char *value)
     return err;
 }
 
+esp_err_t aas_prop_set_writable(aas_prop_t *prop, bool writable, aas_write_cb_t on_write, void *ctx)
+{
+    if (prop == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    aas_elem_t *e = &prop->elem;
+    aas_model_lock(e->model);
+    e->writable = writable;
+    e->on_write = writable ? on_write : NULL;
+    e->on_write_ctx = writable ? ctx : NULL;
+    aas_model_unlock(e->model);
+    return ESP_OK;
+}
+
+bool aas_prop_is_writable(const aas_prop_t *prop)
+{
+    return prop != NULL && prop->elem.writable;
+}
+
 esp_err_t aas_prop_get_double(const aas_prop_t *prop, double *out)
 {
     if (prop == NULL || out == NULL) {

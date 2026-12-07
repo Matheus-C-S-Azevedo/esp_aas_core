@@ -392,3 +392,43 @@ void test_11_modelo_de_outro_ativo(void)
     aas_model_free(med);
     aas_model_free(sin);
 }
+
+/* 12. Escrita remota: desligada por padrão e habilitada Property a Property */
+static esp_err_t ao_escrever(aas_prop_t *prop, void *ctx)
+{
+    (void)prop;
+    (void)ctx;
+    return ESP_OK;
+}
+
+void test_12_permissao_de_escrita(void)
+{
+    aas_model_t *m = carregar_medidor();
+    aas_prop_t *k_v = aas_prop_find(m, "TechnicalData/Calibration/VoltageFactor");
+    aas_prop_t *v_rms = aas_prop_find(m, "OperationalData/Measurements/VoltageRMS");
+    TEST_ASSERT_NOT_NULL(k_v);
+    TEST_ASSERT_NOT_NULL(v_rms);
+
+    /* Padrão: somente leitura */
+    TEST_ASSERT_FALSE(aas_prop_is_writable(k_v));
+    TEST_ASSERT_FALSE(aas_prop_is_writable(v_rms));
+
+    /* Habilitar uma Property não afeta as outras */
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_writable(k_v, true, ao_escrever, NULL));
+    TEST_ASSERT_TRUE(aas_prop_is_writable(k_v));
+    TEST_ASSERT_FALSE(aas_prop_is_writable(v_rms));
+
+    /* Desabilitar volta ao padrão */
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_set_writable(k_v, false, NULL, NULL));
+    TEST_ASSERT_FALSE(aas_prop_is_writable(k_v));
+
+    /* Handle nulo */
+    TEST_ASSERT_EQUAL_INT(ESP_ERR_INVALID_ARG, aas_prop_set_writable(NULL, true, NULL, NULL));
+    TEST_ASSERT_FALSE(aas_prop_is_writable(NULL));
+
+    /* A permissão não muda o valor */
+    double v = 0;
+    TEST_ASSERT_EQUAL_INT(ESP_OK, aas_prop_get_double(k_v, &v));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9, 577.6, v);
+    aas_model_free(m);
+}

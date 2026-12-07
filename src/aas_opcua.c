@@ -15,6 +15,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 
@@ -178,6 +179,103 @@ static UA_StatusCode ler_propriedade(UA_Server *server, const UA_NodeId *session
 }
 
 /* ------------------------------------------------------------------------------------------
+ * Escrita pelos clientes (só nas Properties marcadas com aas_prop_set_writable)
+ * ---------------------------------------------------------------------------------------- */
+
+/* Grava o valor recebido do cliente na Property. O tipo já foi conferido. */
+static esp_err_t gravar_valor(aas_prop_t *p, const UA_Variant *v)
+{
+    switch (p->elem.type) {
+    case AAS_TYPE_BOOLEAN:  return aas_prop_set_bool(p, *(UA_Boolean *)v->data);
+    case AAS_TYPE_INT:      return aas_prop_set_int(p, *(UA_Int32 *)v->data);
+    case AAS_TYPE_LONG:     return aas_prop_set_int(p, *(UA_Int64 *)v->data);
+    case AAS_TYPE_FLOAT:    return aas_prop_set_double(p, *(UA_Float *)v->data);
+    case AAS_TYPE_DOUBLE:   return aas_prop_set_double(p, *(UA_Double *)v->data);
+    case AAS_TYPE_DATETIME: {
+        UA_DateTimeStruct t = UA_DateTime_toStruct(*(UA_DateTime *)v->data);
+        char iso[48]; /* folga para o pior caso que o compilador considera */
+        snprintf(iso, sizeof(iso), "%04d-%02u-%02uT%02u:%02u:%02u.%03uZ", t.year, t.month,
+                 t.day, t.hour, t.min, t.sec, t.milliSec);
+        return aas_prop_set_string(p, iso);
+    }
+    default: { /* xs:string, xs:date */
+        const UA_String *u = (const UA_String *)v->data;
+        char *txt = malloc(u->length + 1);
+        if (txt == NULL) {
+            return ESP_ERR_NO_MEM;
+        }
+        if (u->length > 0) {
+            memcpy(txt, u->data, u->length);
+        }
+        txt[u->length] = '\0';
+        esp_err_t err = (strlen(txt) == u->length) ? aas_prop_set_string(p, txt)
+                                                   : ESP_ERR_INVALID_ARG; /* '\0' embutido */
+        free(txt);
+        return err;
+    }
+    }
+}
+
+static UA_StatusCode escrever_propriedade(UA_Server *server, const UA_NodeId *sessionId,
+                                          void *sessionContext, const UA_NodeId *nodeId,
+                                          void *nodeContext, const UA_NumericRange *range,
+                                          const UA_DataValue *dv)
+{
+    aas_prop_t *p = (aas_prop_t *)nodeContext;
+    aas_elem_t *e = &p->elem;
+    if (!e->writable) {
+        return UA_STATUSCODE_BADNOTWRITABLE;
+    }
+    if (range != NULL) {
+        return UA_STATUSCODE_BADINDEXRANGEINVALID;
+    }
+    if (!dv->hasValue || !UA_Variant_isScalar(&dv->value) || dv->value.data == NULL ||
+        dv->value.type != tipo_ua(e->type)) {
+        return UA_STATUSCODE_BADTYPEMISMATCH;
+    }
+
+    /* Tudo sob o lock (recursivo): leitores nunca veem um valor que on_write vai rejeitar. */
+    UA_StatusCode rc = UA_STATUSCODE_GOOD;
+    aas_model_lock(e->model);
+    __typeof__(e->value) anterior = e->value;
+    int64_t ts_anterior = e->timestamp_us;
+    char *texto_anterior = NULL;
+    bool texto = (e->type == AAS_TYPE_STRING || e->type == AAS_TYPE_DATE ||
+                  e->type == AAS_TYPE_DATETIME);
+    if (texto && e->on_write != NULL) {
+        texto_anterior = strdup(e->value.s);
+        if (texto_anterior == NULL) {
+            aas_model_unlock(e->model);
+            return UA_STATUSCODE_BADOUTOFMEMORY;
+        }
+    }
+
+    esp_err_t err = gravar_valor(p, &dv->value);
+    if (err == ESP_ERR_NO_MEM) {
+        rc = UA_STATUSCODE_BADOUTOFMEMORY;
+    } else if (err != ESP_OK) {
+        rc = UA_STATUSCODE_BADOUTOFRANGE;
+    } else if (e->on_write != NULL && e->on_write(p, e->on_write_ctx) != ESP_OK) {
+        if (texto) {
+            aas_prop_set_string(p, texto_anterior); /* cabe no bloco atual: não falha */
+        } else {
+            e->value = anterior;
+        }
+        e->timestamp_us = ts_anterior;
+        rc = UA_STATUSCODE_BADOUTOFRANGE;
+    }
+    aas_model_unlock(e->model);
+    free(texto_anterior);
+
+    if (rc != UA_STATUSCODE_GOOD) {
+        char caminho[CONFIG_AAS_CORE_MAX_PATH_LEN];
+        aas_elem_path(e, caminho, sizeof(caminho));
+        ESP_LOGW(TAG, "Escrita em '%s' rejeitada: %s", caminho, UA_StatusCode_name(rc));
+    }
+    return rc;
+}
+
+/* ------------------------------------------------------------------------------------------
  * Criação dos nós
  * ---------------------------------------------------------------------------------------- */
 
@@ -240,11 +338,16 @@ static UA_StatusCode criar_variavel(aas_server_t *s, UA_Server *ua, const char *
     attr.dataType = tipo_ua(e->type)->typeId;
     attr.valueRank = UA_VALUERANK_SCALAR;
     attr.accessLevel = UA_ACCESSLEVELMASK_READ;
+    if (e->writable) {
+        attr.accessLevel |= UA_ACCESSLEVELMASK_WRITE;
+    }
+    attr.userAccessLevel = attr.accessLevel;
     attr.displayName = UA_LOCALIZEDTEXT("en", e->id_short);
     if (e->description != NULL) {
         attr.description = UA_LOCALIZEDTEXT("en", e->description);
     }
-    UA_CallbackValueSource fonte = {.read = ler_propriedade, .write = NULL};
+    UA_CallbackValueSource fonte = {.read = ler_propriedade,
+                                    .write = e->writable ? escrever_propriedade : NULL};
     UA_StatusCode rc = UA_Server_addCallbackValueSourceVariableNode(
         ua, UA_NODEID_STRING(s->ns, (char *)node_id), *pai,
         UA_NODEID_NUMERIC(0, UA_NS0ID_HASCOMPONENT), UA_QUALIFIEDNAME(s->ns, e->id_short),

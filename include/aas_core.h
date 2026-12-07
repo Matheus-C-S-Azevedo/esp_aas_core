@@ -63,7 +63,7 @@ extern "C" {
  * ---------------------------------------------------------------------------------------- */
 
 /**
- * @brief Retorna a versão da biblioteca esp_aas_core (ex.: "1.1.0").
+ * @brief Retorna a versão da biblioteca esp_aas_core (ex.: "1.2.0").
  */
 const char *aas_core_version(void);
 
@@ -201,6 +201,35 @@ esp_err_t aas_prop_set_bool(aas_prop_t *prop, bool value);
  * @return ESP_OK, ESP_ERR_INVALID_ARG, ESP_ERR_INVALID_STATE (tipo incompatível) ou ESP_ERR_NO_MEM.
  */
 esp_err_t aas_prop_set_string(aas_prop_t *prop, const char *value);
+
+/**
+ * @brief Notificação de escrita feita por um cliente OPC UA.
+ *
+ * Chamada na task do servidor, com o modelo bloqueado e o novo valor já gravado (leia-o com
+ * aas_prop_get_*()). Retornar algo diferente de ESP_OK rejeita a escrita: o valor anterior é
+ * restaurado e o cliente recebe BadOutOfRange. Deve ser curta e não bloquear.
+ */
+typedef esp_err_t (*aas_write_cb_t)(aas_prop_t *prop, void *ctx);
+
+/**
+ * @brief Permite (ou proíbe) que clientes OPC UA escrevam nesta Property.
+ *
+ * Por padrão todas as Properties são somente leitura. Chame antes de aas_server_start():
+ * o nível de acesso dos nós é definido quando o servidor os cria. O servidor só aceita
+ * valores escalares do tipo OPC UA exato da Property (ver tabela de mapeamento no README);
+ * qualquer outro recebe BadTypeMismatch.
+ *
+ * @param prop      Property.
+ * @param writable  true para permitir escrita remota.
+ * @param on_write  Notificação/validação após cada escrita remota (pode ser NULL).
+ * @param ctx       Repassado a on_write.
+ *
+ * @return ESP_OK ou ESP_ERR_INVALID_ARG (handle nulo).
+ */
+esp_err_t aas_prop_set_writable(aas_prop_t *prop, bool writable, aas_write_cb_t on_write, void *ctx);
+
+/** @brief Indica se a Property aceita escrita remota (false para handle nulo). */
+bool aas_prop_is_writable(const aas_prop_t *prop);
 
 /** @brief Lê um valor de ponto flutuante (AAS_TYPE_DOUBLE ou AAS_TYPE_FLOAT). */
 esp_err_t aas_prop_get_double(const aas_prop_t *prop, double *out);

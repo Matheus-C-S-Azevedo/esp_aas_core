@@ -47,7 +47,7 @@ No `main/idf_component.yml` do projeto:
 dependencies:
   matheus-c-s-azevedo/esp_aas_core:
     git: https://github.com/Matheus-C-S-Azevedo/esp_aas_core.git
-    version: v1.2.0
+    version: v1.2.1
 ```
 
 Ou, com uma cópia local do repositório:
